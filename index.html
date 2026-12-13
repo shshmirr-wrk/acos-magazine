@@ -84,12 +84,12 @@ body.zoomed .hint{opacity:0}
 .end.show img{animation:reveal 1.4s steps(9) .5s forwards}
 @keyframes reveal{to{clip-path:inset(0 0 0 0)}}
 .credit{position:absolute;left:0;right:0;top:calc(100% + 2.2em);text-align:center;font-size:clamp(11px,2.6vw,15px);
-  letter-spacing:.18em;color:var(--cream);opacity:0;transform:translateY(8px);transition:opacity .9s 2s,transform .9s 2s}
-.end.show .credit{opacity:.85;transform:none}
+  letter-spacing:.18em;color:var(--cream);opacity:0;transform:translateY(8px);transition:opacity .25s,transform .25s}
+.end.show .credit{opacity:.85;transform:none;transition:opacity .9s 2s,transform .9s 2s}
 .end .spk{animation-play-state:paused}
 .end.show .spk{animation-play-state:running}
-.end .pstar{opacity:0;transition:opacity 1s 1.6s}
-.end.show .pstar{opacity:.9}
+.end .pstar{opacity:0;transition:opacity .25s}
+.end.show .pstar{opacity:.9;transition:opacity 1s 1.6s}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition-duration:.01s!important}}
 </style>
 </head>
