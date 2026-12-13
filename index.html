@@ -13,7 +13,7 @@
 <meta property="og:url" content="https://shshmirr-wrk.github.io/acos-magazine/">
 <meta property="og:image" content="https://shshmirr-wrk.github.io/acos-magazine/preview.jpg">
 <meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
+<meta property="og:image:height" content="675">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" as="image" href="pages/01.webp">
 <style>
@@ -83,6 +83,9 @@ body.zoomed .hint{opacity:0}
 .end img{width:100%;display:block;clip-path:inset(0 100% 0 0)}
 .end.show img{animation:reveal 1.4s steps(9) .5s forwards}
 @keyframes reveal{to{clip-path:inset(0 0 0 0)}}
+.credit{position:absolute;left:0;right:0;top:calc(100% + 2.2em);text-align:center;font-size:clamp(11px,2.6vw,15px);
+  letter-spacing:.18em;color:var(--cream);opacity:0;transform:translateY(8px);transition:opacity .9s 2s,transform .9s 2s}
+.end.show .credit{opacity:.85;transform:none}
 .end .spk{animation-play-state:paused}
 .end.show .spk{animation-play-state:running}
 .end .pstar{opacity:0;transition:opacity 1s 1.6s}
@@ -114,6 +117,7 @@ body.zoomed .hint{opacity:0}
 <div class="end" id="end">
   <div class="wrap">
     <img src="logo.png" alt="ACOS 2027">
+    <p class="credit">catalogue made by: meerab ahsan</p>
     <div class="spk" style="--s:34px;left:-6%;top:-40%;--c:#ffe100;--d:2.4s"><svg><use href="#sp"/></svg></div>
     <div class="spk" style="--s:22px;right:4%;top:-30%;--d:2.8s;--dl:.6s"><svg><use href="#sp"/></svg></div>
     <div class="spk" style="--s:28px;right:-5%;bottom:-35%;--c:#ffe100;--d:2.2s;--dl:1.1s"><svg><use href="#sp"/></svg></div>
