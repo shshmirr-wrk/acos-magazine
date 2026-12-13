@@ -49,7 +49,7 @@ body{background:radial-gradient(ellipse at 50% 45%,#4a1a12 0%,#1c0805 78%);
   transition:transform .85s cubic-bezier(.45,.05,.25,1),opacity .6s;
   opacity:0}
 .book.in{opacity:1}
-.book.closed{transform:translateX(calc(var(--pw) * -0.5))}
+.book{--x:-0.5;transform:translateX(calc(var(--pw) * var(--x)))}
 .leaf{position:absolute;left:50%;top:0;width:50%;height:100%;transform-origin:left center;
   transform-style:preserve-3d;transition:transform .85s cubic-bezier(.45,.05,.25,1);will-change:transform}
 .leaf.drag{transition:none}
@@ -71,6 +71,10 @@ body{background:radial-gradient(ellipse at 50% 45%,#4a1a12 0%,#1c0805 78%);
 .bar button{background:rgba(0,0,0,.2);border:1px solid rgba(233,223,196,.4);color:var(--cream);
   width:40px;height:40px;border-radius:50%;font-size:18px;cursor:pointer}
 .bar button:disabled{opacity:.25}
+.bar #snd{margin-left:6px;color:var(--yellow);border-color:rgba(255,225,0,.5)}
+.bar #snd.off{color:var(--cream);opacity:.45;text-decoration:line-through}
+@media (orientation:portrait){:root{--ph:min(76svh,calc(94vw / var(--ar)),900px)}}
+body.zoomed .hint{opacity:0}
 .prog{position:fixed;top:0;left:0;height:3px;background:var(--yellow);transition:width .6s;z-index:3}
 
 /* ---------- ending ---------- */
@@ -100,9 +104,11 @@ body{background:radial-gradient(ellipse at 50% 45%,#4a1a12 0%,#1c0805 78%);
 </div>
 <div class="prog" id="prog"></div>
 
+<div id="zw" style="position:relative;z-index:1;will-change:transform">
 <div class="stage" id="stage">
   <div class="under closed" id="under"></div>
   <div class="book closed" id="book"><div class="hint" id="hint">SWIPE TO FLIP ←</div></div>
+</div>
 </div>
 
 <div class="end" id="end">
@@ -121,6 +127,7 @@ body{background:radial-gradient(ellipse at 50% 45%,#4a1a12 0%,#1c0805 78%);
   <button id="prev" aria-label="Previous page">‹</button>
   <span id="count"></span>
   <button id="next" aria-label="Next page">›</button>
+  <button id="snd" aria-label="Sound on/off">♪</button>
 </div>
 
 <script>
@@ -158,34 +165,52 @@ function load() {
   for (let i = Math.max(0, s - 1); i <= Math.min(LEAVES - 1, s + 1); i++)
     leaves[i].querySelectorAll('img').forEach((im, k) => { if (!im.src) im.src = src(2 * i + 1 + k); });
 }
+// phone held upright = one page at a time (big); sideways / desktop = two-page spreads
+const portraitMQ = matchMedia('(orientation: portrait)');
+const P = () => portraitMQ.matches;
+let side = 1;                                      // portrait only: 1 = looking at right page, 0 = left page
+const page = () => s === 0 ? 1 : s === LEAVES ? TOTAL + 1 : (side ? 2 * s + 1 : 2 * s);
 function ui() {
-  book.classList.toggle('closed', s === 0);
-  document.getElementById('stage').classList.toggle('ended', s === LEAVES);
-  under.classList.toggle('closed', s === 0 || s === LEAVES);
-  end.classList.toggle('show', s === LEAVES);
+  const ended = s === LEAVES;
+  let x = 0;
+  if (s === 0) x = -0.5;
+  else if (P()) x = side ? -0.5 : 0.5;
+  book.style.setProperty('--x', x);
+  document.getElementById('stage').classList.toggle('ended', ended);
+  under.classList.toggle('closed', s === 0 || ended || P());
+  end.classList.toggle('show', ended);
   const c = document.getElementById('count');
-  c.textContent = s === 0 ? '1 / ' + TOTAL : s === LEAVES ? 'THE END' : (2 * s) + '–' + Math.min(2 * s + 1, TOTAL) + ' / ' + TOTAL;
+  c.textContent = ended ? 'THE END' : s === 0 ? '1 / ' + TOTAL
+    : P() ? page() + ' / ' + TOTAL : (2 * s) + '–' + Math.min(2 * s + 1, TOTAL) + ' / ' + TOTAL;
   document.getElementById('prev').disabled = s === 0;
-  document.getElementById('next').disabled = s === LEAVES;
+  document.getElementById('next').disabled = ended;
   document.getElementById('prog').style.width = (s / LEAVES * 100) + '%';
   load();
 }
+portraitMQ.addEventListener('change', () => { side = 1; ui(); });
 function sh(l, v) { l.querySelectorAll('.face').forEach(f => f.style.setProperty('--sh', v)); }
 function settle(l, flipped) {
   l.classList.remove('drag'); l.style.transform = ''; sh(l, 0);
   l.classList.toggle('flipped', flipped);
 }
+// does the next/prev step turn a leaf (true) or just slide across the spread (false)?
+const nextFlips = () => !(P() && s > 0 && s < LEAVES && side === 0);
+const prevFlips = () => !(P() && s > 0 && s < LEAVES && side === 1);
 function next() {
   if (s >= LEAVES) return;
-  hideHint();
+  hideHint(); resetZoom();
+  if (!nextFlips()) { side = 1; ui(); return; }
   const l = leaves[s]; l.style.zIndex = 99;
-  settle(l, true); s++; ui();
+  settle(l, true); s++; side = 0; ui(); SND.flip();
   setTimeout(z, 850);
 }
 function prev() {
   if (s <= 0) return;
-  s--; const l = leaves[s]; l.style.zIndex = 99;
-  settle(l, false); ui();
+  resetZoom();
+  if (s === LEAVES) { s--; side = 1; const l = leaves[s]; l.style.zIndex = 99; settle(l, false); ui(); SND.flip(); setTimeout(z, 850); return; }
+  if (!prevFlips()) { side = 0; ui(); return; }
+  s--; side = 1; const l = leaves[s]; l.style.zIndex = 99;
+  settle(l, false); ui(); SND.flip();
   setTimeout(z, 850);
 }
 document.getElementById('next').onclick = next;
@@ -195,28 +220,78 @@ addEventListener('keydown', e => {
   if (e.key === 'ArrowLeft') prev();
 });
 
-// swipe: the page follows your finger
-let sx = null, sy = 0, dir = 0, dl = null, moved = false;
-const PW = () => book.getBoundingClientRect().width / 2;
-addEventListener('pointerdown', e => { if (e.target.closest('button')) return; sx = e.clientX; sy = e.clientY; dir = 0; dl = null; moved = false; });
+// ---------- zoom: pinch with two fingers, or double-tap ----------
+const zw = document.getElementById('zw');
+let zs = 1, ztx = 0, zty = 0;
+function applyZoom(anim) {
+  const r = innerWidth * (zs - 1) / 2 + 40, rv = innerHeight * (zs - 1) / 2 + 40;
+  ztx = Math.max(-r, Math.min(r, ztx)); zty = Math.max(-rv, Math.min(rv, zty));
+  zw.style.transition = anim ? 'transform .35s ease' : 'none';
+  zw.style.transform = `translate(${ztx}px,${zty}px) scale(${zs})`;
+  document.body.classList.toggle('zoomed', zs > 1.01);
+}
+function zoomAt(px, py, ns) {                       // keep the point under the finger still
+  const cx = innerWidth / 2, cy = innerHeight / 2;
+  const qx = (px - cx - ztx) / zs, qy = (py - cy - zty) / zs;
+  zs = Math.max(1, Math.min(4, ns));
+  ztx = px - cx - zs * qx; zty = py - cy - zs * qy;
+  if (zs <= 1.01) { zs = 1; ztx = zty = 0; }
+}
+function resetZoom() { if (zs !== 1) { zs = 1; ztx = zty = 0; applyZoom(true); } }
+
+// ---------- touch: swipe to flip (page follows finger), pinch / pan when zoomed ----------
+const pts = new Map();
+let sx = null, sy = 0, dir = 0, dl = null, moved = false, pinch = null, panLast = null, lastTap = 0, tapTimer = null;
+const PW = () => book.getBoundingClientRect().width / 2 / zs;
+addEventListener('pointerdown', e => {
+  if (e.target.closest('button')) return;
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pts.size === 2) {                              // start pinch; cancel any flip drag
+    if (dl) { settle(dl, dl === leaves[s] ? false : true); dl = null; setTimeout(z, 850); }
+    const [a, b] = [...pts.values()];
+    pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: zs, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
+    sx = null; return;
+  }
+  sx = e.clientX; sy = e.clientY; dir = 0; dl = null; moved = false; panLast = { x: e.clientX, y: e.clientY };
+});
 addEventListener('pointermove', e => {
+  if (!pts.has(e.pointerId)) return;
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && pts.size >= 2) {
+    const [a, b] = [...pts.values()];
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    zoomAt(pinch.mx, pinch.my, pinch.s * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d);
+    ztx += mx - pinch.mx; zty += my - pinch.my; pinch.mx = mx; pinch.my = my; pinch.s = zs;
+    pinch.d = Math.hypot(a.x - b.x, a.y - b.y);
+    applyZoom(false); return;
+  }
   if (sx === null) return;
   const dx = e.clientX - sx;
+  if (zs > 1.01) {                                   // zoomed: one finger pans the page
+    ztx += e.clientX - panLast.x; zty += e.clientY - panLast.y; panLast = { x: e.clientX, y: e.clientY };
+    if (Math.abs(dx) > 8 || Math.abs(e.clientY - sy) > 8) moved = true;
+    applyZoom(false); return;
+  }
   if (!dir && Math.abs(dx) > 8) {
     dir = dx < 0 ? -1 : 1;
-    dl = dir < 0 ? (s < LEAVES ? leaves[s] : null) : (s > 0 && s < LEAVES ? leaves[s - 1] : null);
+    const flips = dir < 0 ? nextFlips() : prevFlips();
+    dl = !flips ? null : dir < 0 ? (s < LEAVES ? leaves[s] : null) : (s > 0 && s < LEAVES ? leaves[s - 1] : null);
     if (dl) { dl.classList.add('drag'); dl.style.zIndex = 99; hideHint(); }
   }
+  if (Math.abs(dx) > 8) moved = true;
   if (!dl) return;
-  moved = true;
   const t = Math.min(1, Math.abs(dx) / (PW() * 1.6));
   const a = dir < 0 ? -180 * t : -180 * (1 - t);
   dl.style.transform = 'rotateY(' + a + 'deg)';
   sh(dl, Math.sin(-a * Math.PI / 180) * .35);
 });
-addEventListener('pointerup', e => {
+function up(e) {
+  if (!pts.has(e.pointerId)) return;
+  pts.delete(e.pointerId);
+  if (pinch) { if (pts.size < 2) { pinch = null; sx = null; applyZoom(true); } return; }
   if (sx === null) return;
   const dx = e.clientX - sx, dy = e.clientY - sy; sx = null;
+  if (zs > 1.01 && moved) return;
   if (dl) {
     const l = dl; dl = null;
     const done = Math.abs(dx) > PW() * 0.35;
@@ -224,11 +299,121 @@ addEventListener('pointerup', e => {
     else done ? prev() : (settle(l, true), setTimeout(z, 850));
     return;
   }
-  if (!moved && Math.abs(dx) < 8 && Math.abs(dy) < 8 && e.target.closest('#book')) {
-    const r = book.getBoundingClientRect();
-    (e.clientX > r.left + r.width / 2) ? next() : prev();
+  if (moved && dir && Math.abs(dx) > 50) { dir < 0 ? next() : prev(); return; }   // swipe that slides across a spread
+  if (!moved && e.target.closest('#zw')) {          // tap: double-tap zooms, single tap turns
+    const now = Date.now(), x = e.clientX, y = e.clientY;
+    if (now - lastTap < 300) {
+      clearTimeout(tapTimer); lastTap = 0;
+      if (zs > 1.01) resetZoom(); else { zoomAt(x, y, 2.5); applyZoom(true); }
+      return;
+    }
+    lastTap = now;
+    tapTimer = setTimeout(() => {
+      if (zs > 1.01) return;
+      x > innerWidth / 2 ? next() : prev();
+    }, 300);
   }
-});
+}
+addEventListener('pointerup', up);
+addEventListener('pointercancel', up);
+
+// ---------- sound: lo-fi vinyl loop + page-flip, generated in the browser (no audio files) ----------
+const SND = (() => {
+  let ac, master, on = true, timer, nextT = 0, step = 0, noiseBuf, lfo;
+  const BPM = 72, Q = 60 / BPM / 2;                  // eighth note
+  const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+  const CH = [[53,57,60,64],[52,55,59,62],[50,53,57,60],[48,52,55,59]];   // Fmaj7 Em7 Dm7 Cmaj7
+  function noise(sec) {
+    const b = ac.createBuffer(1, ac.sampleRate * sec, ac.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    return b;
+  }
+  function env(g, t, a, peak, dec) {
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + a);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec);
+  }
+  function key(m, t, v, len) {                       // soft electric-piano tone
+    [['sine', 1, v], ['triangle', 2, v * .18]].forEach(([type, mul, vol]) => {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type; o.frequency.value = hz(m) * mul; lfo.connect(o.detune);
+      env(g, t, .015, vol, len);
+      o.connect(g).connect(master); o.start(t); o.stop(t + len + .1);
+    });
+  }
+  function bass(m, t) {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.frequency.value = hz(m - 12); env(g, t, .02, .32, 1.1);
+    o.connect(g).connect(master); o.start(t); o.stop(t + 1.2);
+  }
+  function kick(t) {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(42, t + .18);
+    env(g, t, .004, .55, .28); o.connect(g).connect(master); o.start(t); o.stop(t + .35);
+  }
+  function hit(t, f, vol, len) {                     // snare / hat from noise
+    const n = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain();
+    n.buffer = noiseBuf; fl.type = f > 5000 ? 'highpass' : 'bandpass'; fl.frequency.value = f;
+    env(g, t, .002, vol, len); n.connect(fl).connect(g).connect(master);
+    n.start(t, Math.random() * 1.5); n.stop(t + len + .05);
+  }
+  function schedule() {
+    while (nextT < ac.currentTime + .25) {
+      const bar = Math.floor(step / 8) % 4, e = step % 8, ch = CH[bar], t = nextT;
+      if (e === 0) { ch.forEach((m, i) => key(m, t + i * .018, .07, 2.6)); bass(ch[0], t); }
+      if (e === 3) ch.forEach((m, i) => key(m + (i === 3 ? 12 : 0), t + i * .015, .045, 1.3));
+      if (e === 5) bass(ch[0], t);
+      if (e === 0 || e === 5) kick(t);
+      if (e === 2 || e === 6) hit(t, 1800, .12, .14);
+      hit(t + (e % 2 ? .04 : 0), 8000, e % 2 ? .025 : .04, .05);
+      nextT += Q; step++;
+    }
+  }
+  function crackle() {                               // looping vinyl crackle + hiss
+    const len = 4, b = ac.createBuffer(1, ac.sampleRate * len, ac.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) {
+      d[i] = (Math.random() * 2 - 1) * .012;
+      if (Math.random() < .0004) d[i] += (Math.random() - .5) * .9;
+    }
+    const src = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain();
+    src.buffer = b; src.loop = true; fl.type = 'highpass'; fl.frequency.value = 900; g.gain.value = .5;
+    src.connect(fl).connect(g).connect(master); src.start();
+  }
+  function init() {
+    if (ac) return;
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2200;
+    master = ac.createGain(); master.gain.value = 0;
+    master.connect(lp).connect(ac.destination);
+    const wob = ac.createOscillator(); lfo = ac.createGain();   // tape "wow" wobble
+    wob.frequency.value = .45; lfo.gain.value = 9; wob.connect(lfo); wob.start();
+    noiseBuf = noise(2);
+    crackle();
+    nextT = ac.currentTime + .1;
+    timer = setInterval(schedule, 60);
+    if (on) fade(.55);
+  }
+  function fade(v) { if (!ac) return; master.gain.cancelScheduledValues(ac.currentTime);
+    master.gain.setTargetAtTime(v, ac.currentTime, .6); }
+  return {
+    start() { init(); if (ac.state === 'suspended') ac.resume(); },
+    toggle() { on = !on; init(); if (on) { ac.resume(); fade(.55); } else fade(0); return on; },
+    flip() {
+      if (!ac || !on) return;
+      const t = ac.currentTime, n = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain();
+      n.buffer = noiseBuf; fl.type = 'bandpass'; fl.Q.value = .8;
+      fl.frequency.setValueAtTime(500, t); fl.frequency.exponentialRampToValueAtTime(1800, t + .28);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(.15, t + .07);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + .38);
+      n.connect(fl).connect(g).connect(ac.destination); n.start(t); n.stop(t + .4);
+    },
+    pause(p) { if (ac) p ? ac.suspend() : (on && ac.resume()); }
+  };
+})();
+const sndBtn = document.getElementById('snd');
+sndBtn.onclick = () => sndBtn.classList.toggle('off', !SND.toggle());
+['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, e => { if (e.target !== sndBtn) SND.start(); }, { once: false, capture: true }));
+document.addEventListener('visibilitychange', () => SND.pause(document.hidden));
 
 // opening animation
 const hint = document.getElementById('hint');
